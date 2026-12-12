@@ -77,8 +77,9 @@ people:
 Who wrote a message is decided in this order:
 
 1. an account listed for someone (`telegram:123456789`);
-2. a recognised voice: the speakers' voice ID sends the person id (enrolling "Jesse" gives `jesse`,
-   the same id as here, so there is nothing to link);
+2. a recognised voice: the speakers put `[Speaker: Jesse]` in front of the message, and that name is
+   looked up here (enrolling "Jesse" gives `jesse`, the same id, so there is nothing to link). The tag
+   is only trusted on messages from the speakers; typed on Telegram it means nothing;
 3. the profile's owner (web UI and command line chats in a personal profile);
 4. nobody: household memories only, and nothing is learned.
 

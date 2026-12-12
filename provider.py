@@ -23,6 +23,10 @@ logger = logging.getLogger(__name__)
 
 NAME = "supernova-memory"
 AUX_TASK = "supernova_memory"
+# Platforms whose messages carry a trusted "[Speaker: Name]" tag: the speakers add it after voice ID,
+# and Hermes doesn't let them pass the person any other way. Anywhere else the tag is just text
+# someone typed, so it is ignored there.
+TAGGED_PLATFORMS = frozenset({"supernova_satellite"})
 LABEL = "Supernova memory"
 
 
@@ -153,16 +157,21 @@ class SupernovaMemoryProvider(MemoryProvider):
 
     # -- who is speaking -----------------------------------------------------------------------
 
-    def _resolve(self, author_id: Optional[str]) -> Optional[Person]:
+    def _resolve(self, author_id: Optional[str], text: str = "") -> Optional[Person]:
         if self._memory is None:
             return None
+        if self._platform in TAGGED_PLATFORMS:
+            name = extract.speaker_name(text)
+            person = self._memory.people.find(name) if name else None
+            if person is not None:
+                return person
         return self._memory.people.resolve(author_id, self._platform, self._profile)
 
     def on_turn_start(self, turn_number: int, message: str, author_id: Optional[str] = None,
                       author_is_bot: bool = False, **kwargs) -> None:
         self._turn = turn_number
         self._author_is_bot = bool(author_is_bot)
-        self._person = self._resolve(author_id)
+        self._person = self._resolve(author_id, message)
 
     # -- recall --------------------------------------------------------------------------------
 
@@ -181,7 +190,7 @@ class SupernovaMemoryProvider(MemoryProvider):
             return ""
         self._last_count = len(hits)
         parts = []
-        if self._person is not None and self._turn <= 1 and not extract._SPEAKER_TAG.match(query or ""):
+        if self._person is not None and self._turn <= 1 and not extract.speaker_name(query):
             parts.append(f"You are talking with {self._person.name}.")
         if hits:
             logger.debug("supernova-memory: recalled %d for %s: %s", len(hits),
@@ -234,7 +243,7 @@ class SupernovaMemoryProvider(MemoryProvider):
         author = turn_author if isinstance(turn_author, dict) else {}
         if author.get("is_bot") or self._author_is_bot:
             return
-        person = self._resolve(author.get("id")) if author else self._person
+        person = self._resolve(author.get("id"), user_content) if author else self._person
         session = session_id or self._session_id
         try:
             self._memory.store.queue_turn(self._profile, session, person.id if person else None,

@@ -201,7 +201,9 @@ def test_provider_turn_flow(tmp_path, monkeypatch):
     assert "Tuesdays" not in p.prefetch("when are my cello lessons")
 
     # Jesse recognised: their facts come back, and the speaker tag means no extra "talking with" line.
-    p.on_turn_start(2, "[Speaker: Jesse] when are my cello lessons", author_id="jesse")
+    # The speakers can't pass the person to Hermes, so the author is the speaker's own id and the
+    # person comes from the tag. A tag typed on another platform is ignored (see below).
+    p.on_turn_start(2, "[Speaker: Jesse] when are my cello lessons", author_id="supernova-voice")
     recalled = p.prefetch("[Speaker: Jesse] when are my cello lessons")
     assert "Tuesdays" in recalled and "You are talking with" not in recalled
     assert p.recall_status().count >= 1
@@ -210,7 +212,7 @@ def test_provider_turn_flow(tmp_path, monkeypatch):
     assert out["about"] == "Jesse"
 
     p.sync_turn("[Speaker: Jesse] I started learning the cello", "Lovely!", session_id="sess-1",
-                turn_author={"id": "jesse", "name": "Jesse", "is_bot": False})
+                turn_author={"id": "supernova-voice", "name": "Kitchen", "is_bot": False})
     deadline = time.time() + 10
     while time.time() < deadline and not any("learning the cello" in f.text for f in p._memory.store.facts("jesse")):
         time.sleep(0.1)
@@ -223,6 +225,9 @@ def test_provider_turn_flow(tmp_path, monkeypatch):
     d.on_turn_start(1, "cello?", author_id=None)
     assert d._person.id == "jesse"
     assert d.prefetch("when are my cello lessons").startswith("You are talking with Jesse.")
+    d._memory.people.upsert("Dean")
+    d.on_turn_start(2, "[Speaker: Dean] cello?", author_id=None)
+    assert d._person.id == "jesse"  # typed tags aren't trusted outside the speakers
     d.shutdown()
 
 

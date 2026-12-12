@@ -52,8 +52,14 @@ class Changes:
         return not (self.add or self.update or self.delete)
 
 
-_SPEAKER_TAG = re.compile(r"^\s*\[\s*Speaker\s*:[^\]\n]{0,60}\]\s*", re.IGNORECASE)
+_SPEAKER_TAG = re.compile(r"^\s*\[\s*Speaker\s*:\s*([^\]\n]{0,60}?)\s*\]\s*", re.IGNORECASE)
 _MEMORY_BLOCK = re.compile(r"<memory-context>.*?</memory-context>\s*", re.DOTALL | re.IGNORECASE)
+
+
+def speaker_name(text: str) -> Optional[str]:
+    """The name in a leading ``[Speaker: Name]`` tag (added by the speakers' voice ID), if any."""
+    match = _SPEAKER_TAG.match(_MEMORY_BLOCK.sub("", text or ""))
+    return match.group(1).strip() or None if match else None
 
 
 def clean_user_text(text: str) -> str:
