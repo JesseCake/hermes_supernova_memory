@@ -1,4 +1,4 @@
-"""The Hermes memory provider: recall before each reply, tools, rules, and learning in the background.
+"""The Hermes memory provider: recall before each reply, tools, and learning in the background.
 
 Hermes builds one instance per conversation (each speaker wake, each chat). It is bound to one
 profile from ``initialize()``; the data itself is shared by every profile in ``<hermes root>/supernova_memory``.
@@ -86,30 +86,6 @@ TOOLS = [
         "description": "Delete a memory that is wrong or no longer true, by its id from search_memory.",
         "parameters": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
     },
-    {
-        "name": "add_rule",
-        "description": ("Add a lasting behaviour rule when asked to always or never do something "
-                        "(e.g. 'Answer time questions by running date.'). Rules apply from the next conversation."),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "rule": {"type": "string", "description": "A short imperative rule."},
-                "everywhere": {"type": "boolean",
-                               "description": "True to apply in every agent, false (default) for this agent only."},
-            },
-            "required": ["rule"],
-        },
-    },
-    {
-        "name": "remove_rule",
-        "description": "Remove a behaviour rule by its id from list_rules.",
-        "parameters": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
-    },
-    {
-        "name": "list_rules",
-        "description": "List the behaviour rules in effect, with their ids.",
-        "parameters": {"type": "object", "properties": {}},
-    },
 ]
 TOOL_NAMES = {t["name"] for t in TOOLS}
 
@@ -190,15 +166,6 @@ class SupernovaMemoryProvider(MemoryProvider):
 
     # -- recall --------------------------------------------------------------------------------
 
-    def system_prompt_block(self) -> str:
-        if self._memory is None:
-            return ""
-        try:
-            return self._memory.rules_block(self._profile)
-        except Exception:
-            logger.warning("supernova-memory: could not read rules", exc_info=True)
-            return ""
-
     def _model_ready(self) -> bool:
         return self._memory is not None and (
             self._memory.embedder.loaded or all((model_dir() / n).is_file() for n in NEEDED))
@@ -255,19 +222,6 @@ class SupernovaMemoryProvider(MemoryProvider):
             return {"results": [mem.describe(h) for h in hits]}
         if name == "forget":
             return mem.forget(int(args.get("id")), person)
-        if name == "add_rule":
-            text = str(args.get("rule") or "").strip()
-            if not text:
-                return {"error": "The rule is empty."}
-            rule = mem.add_rule(text, self._profile, bool(args.get("everywhere")))
-            return {"added": rule.text, "id": rule.id, "applies": "everywhere" if rule.scope == "*" else self._profile,
-                    "note": "Takes effect from the next conversation."}
-        if name == "remove_rule":
-            rule = mem.store.remove_rule(int(args.get("id")))
-            return {"removed": rule.text} if rule else {"error": f"No rule with id {args.get('id')}."}
-        if name == "list_rules":
-            return {"rules": [{"id": r.id, "rule": r.text, "applies": "everywhere" if r.scope == "*" else r.scope}
-                              for r in mem.store.rules(self._profile)]}
         return {"error": f"Unknown tool {name}"}
 
     # -- learning ------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-"""One SQLite file for the whole household: facts (with their vectors), rules, and turns waiting to be learned from.
+"""One SQLite file for the whole household: facts (with their vectors) and turns waiting to be learned from.
 
 Facts belong to a person (their id from ``people.yaml``) or to ``household`` (shared with everyone).
 Vectors live in a ``sqlite-vec`` table whose rowid is the fact's id. Every Hermes profile using the
@@ -19,7 +19,6 @@ import numpy as np
 from .embedder import DIMS
 
 HOUSEHOLD = "household"
-EVERYWHERE = "*"
 
 _SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS facts (
@@ -34,12 +33,6 @@ CREATE INDEX IF NOT EXISTS facts_person ON facts(person);
 CREATE VIRTUAL TABLE IF NOT EXISTS fact_vectors USING vec0(
     embedding float[{DIMS}] distance_metric=cosine,
     person text
-);
-CREATE TABLE IF NOT EXISTS rules (
-    id       INTEGER PRIMARY KEY,
-    scope    TEXT NOT NULL,
-    text     TEXT NOT NULL,
-    created  REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS turns (
     id        INTEGER PRIMARY KEY,
@@ -65,13 +58,6 @@ class Fact:
     text: str
     updated: float = 0.0
     score: float = 0.0  # cosine similarity to the query, when found by search
-
-
-@dataclass
-class Rule:
-    id: int
-    scope: str
-    text: str
 
 
 @dataclass
@@ -204,30 +190,6 @@ class MemoryStore:
                 db.execute("ROLLBACK")
                 raise
         return n
-
-    # -- rules ---------------------------------------------------------------------------------
-
-    def add_rule(self, scope: str, text: str) -> int:
-        with self._lock:
-            return self._db.execute("INSERT INTO rules(scope, text, created) VALUES (?,?,?)",
-                                    (scope, text, time.time())).lastrowid
-
-    def remove_rule(self, rule_id: int) -> Optional[Rule]:
-        with self._lock:
-            row = self._db.execute("SELECT id, scope, text FROM rules WHERE id=?", (rule_id,)).fetchone()
-            if row:
-                self._db.execute("DELETE FROM rules WHERE id=?", (rule_id,))
-        return Rule(*row) if row else None
-
-    def rules(self, agent: Optional[str] = None) -> list[Rule]:
-        """Rules for one profile (its own plus the ones for everywhere), or all rules."""
-        with self._lock:
-            if agent is None:
-                rows = self._db.execute("SELECT id, scope, text FROM rules ORDER BY id")
-            else:
-                rows = self._db.execute("SELECT id, scope, text FROM rules WHERE scope IN (?, ?) ORDER BY id",
-                                        (EVERYWHERE, agent))
-            return [Rule(*r) for r in rows]
 
     # -- turns waiting for extraction -------------------------------------------------------------
 

@@ -1,4 +1,4 @@
-"""The household memory, without Hermes: recall, remember/forget/search, rules, and learning.
+"""The household memory, without Hermes: recall, remember/forget/search, and learning.
 
 Privacy rule, applied everywhere: someone sees their own facts and the household's. An unidentified
 person sees the household's only. Nobody's private facts are recalled for, or editable by, anyone else.
@@ -14,7 +14,7 @@ from typing import Callable, Optional
 from . import extract
 from .embedder import Embedder, shared_embedder
 from .people import People, Person
-from .store import EVERYWHERE, HOUSEHOLD, Fact, MemoryStore, Rule
+from .store import HOUSEHOLD, Fact, MemoryStore
 
 logger = logging.getLogger(__name__)
 
@@ -125,21 +125,6 @@ class HouseholdMemory:
     def describe(self, fact: Fact) -> dict:
         return {"id": fact.id, "about": HOUSEHOLD if fact.person == HOUSEHOLD else self.people.name(fact.person),
                 "fact": fact.text}
-
-    # -- rules ---------------------------------------------------------------------------------
-
-    def rules_block(self, profile: str) -> str:
-        rules = self.store.rules(profile)
-        if not rules:
-            return ""
-        lines = "\n".join(f"- {r.text}" for r in rules)
-        return ("# Behaviour rules\nRules you have been asked to follow (add, remove or list them with the "
-                f"add_rule, remove_rule and list_rules tools):\n{lines}")
-
-    def add_rule(self, text: str, profile: str, everywhere: bool) -> Rule:
-        text = " ".join((text or "").split())
-        scope = EVERYWHERE if everywhere else profile
-        return Rule(self.store.add_rule(scope, text), scope, text)
 
     # -- learning ------------------------------------------------------------------------------
 

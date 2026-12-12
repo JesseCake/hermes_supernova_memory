@@ -1,4 +1,4 @@
-"""``hermes supernova-memory ...``: people, facts, rules, imports and setup.
+"""``hermes supernova-memory ...``: people, facts, imports and setup.
 
 Hermes shows these commands in profiles whose ``memory.provider`` is supernova-memory. The data is
 shared by every profile, so they work on the same people and facts wherever you run them.
@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from .memory import HouseholdMemory, data_dir
-from .store import EVERYWHERE, HOUSEHOLD
+from .store import HOUSEHOLD
 
 OLD_SUPERNOVA_DB = Path("~/supernova/data/memory/chromadb/chroma.sqlite3")
 
@@ -42,7 +42,6 @@ def cmd_status(mem: HouseholdMemory, profile: str, args) -> int:
     print(f"Profile:   {profile} ({'owner ' + owner.name if owner else 'shared, no owner'})")
     counts = mem.store.count_by_person()
     print("Facts:     " + (", ".join(f"{_who(mem, p)} {n}" for p, n in sorted(counts.items())) or "none"))
-    print(f"Rules:     {len(mem.store.rules(profile))} for this profile ({len(mem.store.rules())} in all)")
     print(f"Waiting:   {mem.store.queued(profile)} turns to learn from")
     return 0
 
@@ -104,23 +103,6 @@ def cmd_facts(mem: HouseholdMemory, profile: str, args) -> int:
         fact = mem.store.delete_fact(args.id)
         print(f"✓ forgot: {fact.text}" if fact else f"No fact {args.id}")
         return 0 if fact else 1
-    return 1
-
-
-def cmd_rules(mem: HouseholdMemory, profile: str, args) -> int:
-    action = args.rules_action or "list"
-    if action == "list":
-        for r in mem.store.rules(None if getattr(args, "all", False) else profile):
-            print(f"{r.id:>4}  [{'everywhere' if r.scope == EVERYWHERE else r.scope}] {r.text}")
-        return 0
-    if action == "add":
-        rule = mem.add_rule(args.text, profile, args.everywhere)
-        print(f"✓ rule {rule.id} ({'everywhere' if rule.scope == EVERYWHERE else profile})")
-        return 0
-    if action == "remove":
-        rule = mem.store.remove_rule(args.id)
-        print(f"✓ removed: {rule.text}" if rule else f"No rule {args.id}")
-        return 0 if rule else 1
     return 1
 
 
@@ -206,7 +188,7 @@ def cmd_setup(mem: HouseholdMemory, profile: str, args) -> int:
 
 
 COMMANDS = {
-    "status": cmd_status, "people": cmd_people, "facts": cmd_facts, "rules": cmd_rules,
+    "status": cmd_status, "people": cmd_people, "facts": cmd_facts,
     "import-supernova": cmd_import_supernova, "import-builtin": cmd_import_builtin,
     "learn": cmd_learn, "setup": cmd_setup,
 }
@@ -250,15 +232,6 @@ def register_cli(parser: argparse.ArgumentParser) -> None:
     p.add_argument("about", help="A name, or 'household'")
     p.add_argument("text")
     p = facts.add_parser("forget", help="Delete a fact by id")
-    p.add_argument("id", type=int)
-
-    rules = subs.add_parser("rules", help="Behaviour rules").add_subparsers(dest="rules_action")
-    p = rules.add_parser("list", help="Rules for this profile")
-    p.add_argument("--all", action="store_true", help="Every profile's rules")
-    p = rules.add_parser("add", help="Add a rule for this profile")
-    p.add_argument("text")
-    p.add_argument("--everywhere", action="store_true", help="For every profile")
-    p = rules.add_parser("remove", help="Remove a rule by id")
     p.add_argument("id", type=int)
 
     p = subs.add_parser("import-supernova", help="Import memories from the original Supernova (ChromaDB)")

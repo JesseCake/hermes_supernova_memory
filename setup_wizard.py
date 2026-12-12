@@ -2,7 +2,7 @@
 
 Everything the plugin needs happens here, for the profile being set up:
 1. who the profile belongs to (or nobody, for shared devices like the speakers);
-2. sorting the built-in MEMORY.md / USER.md notes into people, the household, or rules;
+2. sorting the built-in MEMORY.md / USER.md notes into people, the household, or the profile's SOUL.md;
 3. turning the built-in notes off, so memory comes from one place;
 4. activating the provider and fetching the embedding model.
 """
@@ -47,6 +47,15 @@ def builtin_entries(hermes_home: str) -> list[tuple[str, str]]:
     return out
 
 
+def append_to_soul(hermes_home: str, text: str) -> None:
+    """Standing instructions belong in the profile's SOUL.md (always in the prompt), not in memory."""
+    soul = Path(hermes_home) / "SOUL.md"
+    existing = soul.read_text(encoding="utf-8") if soul.is_file() else ""
+    if text.strip() in existing:
+        return
+    soul.write_text(existing.rstrip() + ("\n\n" if existing.strip() else "") + text.strip() + "\n", encoding="utf-8")
+
+
 def sort_builtin(mem: HouseholdMemory, hermes_home: str, profile: str) -> None:
     """Ask, entry by entry, where each built-in note belongs. The files themselves are left as they are."""
     entries = builtin_entries(hermes_home)
@@ -58,7 +67,7 @@ def sort_builtin(mem: HouseholdMemory, hermes_home: str, profile: str) -> None:
     for i, (source, entry) in enumerate(entries, 1):
         keys = {str(n + 1): p for n, p in enumerate(mem.people.all())}
         menu = "  ".join([f"{k}) {p.name}" for k, p in keys.items()] +
-                         ["h) household", "r) rule for this agent", "e) rule everywhere", "s) skip"])
+                         ["h) household", "o) SOUL.md (an instruction that always applies)", "s) skip"])
         print(f"\n  [{i}/{len(entries)}] ({source}) {entry}\n  {menu}")
         while True:
             answer = _ask("→", "s")
@@ -70,13 +79,13 @@ def sort_builtin(mem: HouseholdMemory, hermes_home: str, profile: str) -> None:
                 result = mem.remember(entry, keys[choice].id, None, source=f"builtin:{profile}")
             elif choice == "h":
                 result = mem.remember(entry, HOUSEHOLD, None, source=f"builtin:{profile}")
-            elif choice in ("r", "e"):
-                rule = mem.add_rule(entry, profile, everywhere=choice == "e")
-                result = {"saved": f"rule {rule.id}"}
+            elif choice == "o":
+                append_to_soul(hermes_home, entry)
+                result = {"saved": "added to SOUL.md"}
             elif choice == "s":
                 result = {"saved": "skipped"}
             else:
-                print(f"    choose one of: {', '.join([*keys, 'h', 'r', 'e', 's'])}")
+                print(f"    choose one of: {', '.join([*keys, 'h', 'o', 's'])}")
                 continue
             print(f"    ✓ {result.get('saved') or result.get('error')}")
             break
@@ -149,7 +158,7 @@ def run_setup(hermes_home: str) -> None:
         _write_config(hermes_home, {"memory.provider": NAME})
         print(f"  ✓ memory provider: {NAME}")
         print("\n  Restart the gateway to use it: hermes gateway restart")
-        print(f"  Manage people, facts and rules with: hermes{'' if profile == 'default' else ' -p ' + profile} "
+        print(f"  Manage people and facts with: hermes{'' if profile == 'default' else ' -p ' + profile} "
               f"{NAME} --help\n")
     finally:
         mem.close()

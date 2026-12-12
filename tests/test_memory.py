@@ -50,13 +50,6 @@ def test_restated_fact_updates_instead_of_duplicating(mem):
     assert len(mem.store.facts("jesse")) == 1
 
 
-def test_rules_scoped_per_profile(mem):
-    mem.add_rule("Answer time questions by running date.", "voice", everywhere=False)
-    mem.add_rule("Never use emojis.", "voice", everywhere=True)
-    assert "running date" in mem.rules_block("voice") and "emojis" in mem.rules_block("voice")
-    assert "running date" not in mem.rules_block("default") and "emojis" in mem.rules_block("default")
-
-
 def test_learning_applies_only_what_it_was_allowed(mem):
     jesse = mem.people.get("jesse")
     old = mem.remember("Jesse's favourite band is Low", None, jesse)
@@ -215,9 +208,6 @@ def test_provider_turn_flow(tmp_path, monkeypatch):
 
     out = json.loads(p.handle_tool_call("remember", {"fact": "Jesse prefers mornings"}))
     assert out["about"] == "Jesse"
-    out = json.loads(p.handle_tool_call("add_rule", {"rule": "Answer time questions by running date."}))
-    assert out["applies"] == "voice"
-    assert "running date" in p.system_prompt_block()
 
     p.sync_turn("[Speaker: Jesse] I started learning the cello", "Lovely!", session_id="sess-1",
                 turn_author={"id": "jesse", "name": "Jesse", "is_bot": False})
@@ -234,3 +224,17 @@ def test_provider_turn_flow(tmp_path, monkeypatch):
     assert d._person.id == "jesse"
     assert d.prefetch("when are my cello lessons").startswith("You are talking with Jesse.")
     d.shutdown()
+
+
+def test_setup_sends_instructions_to_soul(tmp_path, mem, monkeypatch):
+    wizard = plugin("setup_wizard")
+    home = tmp_path / "profiles" / "voice"
+    (home / "memories").mkdir(parents=True)
+    (home / "SOUL.md").write_text("Your name is Supernova.\n")
+    (home / "memories" / "USER.md").write_text("Keep replies short.\n§\nJesse likes tea.\n§\nWe have solar panels.\n")
+    answers = iter(["o", "1", "h"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+    wizard.sort_builtin(mem, str(home), "voice")
+    assert (home / "SOUL.md").read_text() == "Your name is Supernova.\n\nKeep replies short.\n"
+    assert {(f.person, f.text) for f in mem.store.facts()} == {("jesse", "Jesse likes tea."),
+                                                               ("household", "We have solar panels.")}

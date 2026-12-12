@@ -13,8 +13,6 @@ was said, the way people do, and it learns new facts from conversations by itsel
   requests are ignored. Nothing is learned from a conversation where nobody was identified.
 - **One people registry for everything.** The same person across the speakers (voice ID), Telegram,
   the web UI and their own Hermes profile.
-- **Behaviour rules the agent can edit** ("answer time questions by running `date`"), for one agent or
-  all of them, as in the original Supernova.
 - **Local and small.** One SQLite file with [sqlite-vec](https://github.com/asg017/sqlite-vec), and
   the all-MiniLM-L6-v2 embedding model (the one ChromaDB uses, so memories from the original
   Supernova import directly). Recall takes about 10 ms on a Jetson.
@@ -53,7 +51,8 @@ setup, and the embedding model (83 MB, checksum-verified) is downloaded into
    identified. Leave it blank for a shared agent such as the speakers, where only recognised voices
    are personal and everyone else gets household memories only.
 2. **Sort the built-in notes?** Each MEMORY.md / USER.md entry goes to a person (type a new name to
-   add someone), the household, a rule, or nowhere.
+   add someone), the household, the profile's `SOUL.md` (for an instruction that should always apply),
+   or nowhere.
 3. **Turn the built-in notes off?** Memory then comes from one place. The files stay on disk.
 
 It then sends learning to the llama-server slot the profile's other background tasks use (so it
@@ -62,7 +61,7 @@ doesn't evict the conversation's cache) and activates the provider.
 ## People
 
 Everything is shared by every profile that uses the plugin, in `~/.hermes/supernova_memory/`:
-`people.yaml` (who's who) and `memory.db` (facts, rules, conversations waiting to be learned from).
+`people.yaml` (who's who) and `memory.db` (facts, and conversations waiting to be learned from).
 
 ```yaml
 people:
@@ -92,11 +91,9 @@ hermes supernova-memory people unlink dean --account telegram:987654321
 A Telegram id is the number you gave Hermes to allow someone (`TELEGRAM_ALLOWED_USERS` in the
 profile's `.env`); Telegram's @userinfobot also tells you yours.
 
-## Facts and rules
+## Facts
 
-The agent has tools for these: `remember`, `search_memory` and `forget` for facts, and `add_rule`,
-`remove_rule` and `list_rules` for rules. A rule applies from the next conversation, in this agent
-only unless asked to apply it everywhere. From the command line:
+The agent has three tools: `remember`, `search_memory` and `forget`. From the command line:
 
 ```bash
 hermes supernova-memory status
@@ -105,8 +102,6 @@ hermes supernova-memory facts list --person jesse      # one person (or 'househo
 hermes supernova-memory facts list --search "car"      # best matches, with similarity scores
 hermes supernova-memory facts add household "The bins go out on Sunday night."
 hermes supernova-memory facts forget 42
-hermes supernova-memory rules                           # this profile's rules
-hermes supernova-memory rules add "Answer time questions by running date." [--everywhere]
 hermes supernova-memory learn                           # learn from waiting conversations now
 ```
 
@@ -128,18 +123,20 @@ It is a Hermes **memory provider** (`memory.provider: supernova-memory`):
 | --- | --- |
 | `on_turn_start` | works out who is speaking (author id, platform, profile → person) |
 | `prefetch` | recall: up to 3 of the person's facts and 2 household facts scoring ≥ 0.33, added to the message |
-| `system_prompt_block` | the behaviour rules for this profile |
 | `sync_turn` | queues the turn; after 5 quiet minutes (or 20 turns) the conversation is learned from |
-| tools | `remember`, `search_memory`, `forget`, `add_rule`, `remove_rule`, `list_rules` |
+| tools | `remember`, `search_memory`, `forget` |
 
 Learning calls the model through its own background task, `auxiliary.supernova_memory` in the
 profile's config.yaml, so it can be given its own model or slot like any other background task.
 Queued turns are stored, so a restart doesn't lose them: the next conversation in that profile
 picks them up.
 
-Speaker sessions: a new Hermes session starts at each wake word, and the rules are part of the system
-prompt, which the speakers keep byte-identical between wakes for the prompt cache. Changing a rule
-costs one full prompt reprocess on the next wake; recall goes into the message, so it never does.
+Nothing is added to the system prompt: recall goes into the message itself, so the speakers' prompt
+cache (which relies on a byte-identical system prompt between wakes) is unaffected.
+
+Behaviour ("answer time questions by running `date`") is not memory. Hermes already covers it: the
+agent writes and updates its own **skills** (`skill_manage`), and standing instructions that should
+always apply go in the profile's `SOUL.md`.
 
 ## Security
 
@@ -162,9 +159,9 @@ the recall test uses the real model when it's in the cache.
 | File | What |
 | --- | --- |
 | `__init__.py` | `register()`: the provider and its background task |
-| `provider.py` | the Hermes memory provider: who's speaking, recall, tools, rules, the learning queue |
+| `provider.py` | the Hermes memory provider: who's speaking, recall, tools, the learning queue |
 | `memory.py` | the household memory without Hermes: privacy scopes, recall, remember/forget, learning |
-| `store.py` | SQLite + sqlite-vec: facts and vectors, rules, queued turns |
+| `store.py` | SQLite + sqlite-vec: facts and vectors, queued turns |
 | `people.py` | `people.yaml` and working out who wrote a message |
 | `extract.py` | the learning prompt and checking the model's answer |
 | `embedder.py` | all-MiniLM-L6-v2 on onnxruntime: download, checksum, embeddings |
