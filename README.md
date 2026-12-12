@@ -300,3 +300,10 @@ learning settings (cutoff, counts, quiet time) are the `Settings` defaults in `m
 | `embedder.py` | all-MiniLM-L6-v2 on onnxruntime: download, checksum, embeddings |
 | `setup_wizard.py` | `hermes memory setup` for this provider |
 | `cli.py` | `hermes supernova-memory ...` |
+
+## Licence
+
+MIT: see [LICENSE](LICENSE).
+
+This covers the plugin's own code. The all-MiniLM-L6-v2 embedding model is downloaded at install
+time and keeps its own licence (Apache-2.0).
