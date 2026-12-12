@@ -1,0 +1,6 @@
+name: supernova-memory
+version: 0.1.0
+description: "Household memory: facts per person and shared, recalled by meaning before each reply, learned from conversations; editable behaviour rules"
+author: JesseCake
+hooks:
+  - on_session_end
