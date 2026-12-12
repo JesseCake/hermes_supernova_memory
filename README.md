@@ -14,7 +14,7 @@ part far better than one person's project could, so rather than keep building a 
 the parts that made Supernova a household companion are being ported to Hermes as plugins:
 
 - **this plugin**: Supernova's per-person memory, recalled by meaning, as a Hermes memory provider;
-- **[Hermes_supernova_speaker_plugin](https://github.com/JesseCake/Hermes_supernova_speaker_plugin)**:
+- **[hermes_supernova_speaker_plugin](https://github.com/JesseCake/hermes_supernova_speaker_plugin)**:
   Supernova's smart speakers and voice ID, as a Hermes platform. With voice ID, each person talking
   to a speaker gets their own memories.
 
