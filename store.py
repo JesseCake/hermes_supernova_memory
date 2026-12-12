@@ -1,6 +1,7 @@
 """One SQLite file for the whole household: facts (with their vectors) and turns waiting to be learned from.
 
-Facts belong to a person (their id from ``people.yaml``) or to ``household`` (shared with everyone).
+Facts belong to a person (their id from ``people.yaml``), to ``household`` (shared with everyone), or to
+``hints``: one-line notes on how to handle a kind of question, also shared with everyone.
 Vectors live in a ``sqlite-vec`` table whose rowid is the fact's id. Every Hermes profile using the
 plugin opens the same file; SQLite's WAL mode lets the gateway and the command line use it at once.
 """
@@ -19,6 +20,7 @@ import numpy as np
 from .embedder import DIMS
 
 HOUSEHOLD = "household"
+HINTS = "hints"
 
 _SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS facts (

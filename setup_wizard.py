@@ -2,7 +2,7 @@
 
 Everything the plugin needs happens here, for the profile being set up:
 1. who the profile belongs to (or nobody, for shared devices like the speakers);
-2. sorting the built-in MEMORY.md / USER.md notes into people, the household, or the profile's SOUL.md;
+2. sorting the built-in MEMORY.md / USER.md notes into people, the household, hints, or SOUL.md;
 3. turning the built-in notes off, so memory comes from one place;
 4. activating the provider and fetching the embedding model.
 """
@@ -16,7 +16,7 @@ from .embedder import ensure_model
 from .memory import HouseholdMemory, data_dir
 from .people import Person
 from .provider import AUX_TASK, NAME, hermes_root, profile_name
-from .store import HOUSEHOLD
+from .store import HINTS, HOUSEHOLD
 
 ENTRY_SEPARATOR = "\n§\n"
 
@@ -67,7 +67,8 @@ def sort_builtin(mem: HouseholdMemory, hermes_home: str, profile: str) -> None:
     for i, (source, entry) in enumerate(entries, 1):
         keys = {str(n + 1): p for n, p in enumerate(mem.people.all())}
         menu = "  ".join([f"{k}) {p.name}" for k, p in keys.items()] +
-                         ["h) household", "o) SOUL.md (an instruction that always applies)", "s) skip"])
+                         ["h) household", "t) hint (how to handle a kind of question, used when it comes up)",
+                          "o) SOUL.md (an instruction that always applies)", "s) skip"])
         print(f"\n  [{i}/{len(entries)}] ({source}) {entry}\n  {menu}")
         while True:
             answer = _ask("→", "s")
@@ -79,13 +80,19 @@ def sort_builtin(mem: HouseholdMemory, hermes_home: str, profile: str) -> None:
                 result = mem.remember(entry, keys[choice].id, None, source=f"builtin:{profile}")
             elif choice == "h":
                 result = mem.remember(entry, HOUSEHOLD, None, source=f"builtin:{profile}")
+            elif choice == "t":
+                print("    A hint is found by matching questions, so start with the questions it is for, in everyday\n"
+                      "    words, then say what to do: \"Questions about trains, like when is the next train: use\n"
+                      "    train_departures.\" Press Enter to keep the note as it is.")
+                text = _ask("Hint", entry)
+                result = mem.remember(text, HINTS, None, source=f"builtin:{profile}")
             elif choice == "o":
                 append_to_soul(hermes_home, entry)
                 result = {"saved": "added to SOUL.md"}
             elif choice == "s":
                 result = {"saved": "skipped"}
             else:
-                print(f"    choose one of: {', '.join([*keys, 'h', 'o', 's'])}")
+                print(f"    choose one of: {', '.join([*keys, 'h', 't', 'o', 's'])}")
                 continue
             print(f"    ✓ {result.get('saved') or result.get('error')}")
             break

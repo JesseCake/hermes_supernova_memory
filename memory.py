@@ -2,6 +2,7 @@
 
 Privacy rule, applied everywhere: someone sees their own facts and the household's. An unidentified
 person sees the household's only. Nobody's private facts are recalled for, or editable by, anyone else.
+Hints (how to handle a kind of question) belong to the household: everyone gets them.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from typing import Callable, Optional
 from . import extract
 from .embedder import Embedder, shared_embedder
 from .people import People, Person
-from .store import HOUSEHOLD, Fact, MemoryStore
+from .store import HINTS, HOUSEHOLD, Fact, MemoryStore
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,8 @@ class Settings:
     min_score: float = 0.33     # cosine similarity a fact needs to be recalled (MiniLM: relevant ~0.35+, unrelated <0.30)
     personal_k: int = 3         # recalled per turn from the person's own facts
     household_k: int = 2        # ... and from the household's
+    hint_k: int = 2             # ... and hints
+    hint_min_score: float = 0.35  # a little stricter: a hint is an instruction, so only clear matches
     related_k: int = 6          # stored facts shown to the learner per scope
     quiet_s: float = 300.0      # learn from a conversation once it has been quiet this long
     max_turns: int = 20         # ... or once this many turns are waiting
@@ -51,7 +54,7 @@ class HouseholdMemory:
 
     @staticmethod
     def scopes(person: Optional[Person]) -> list[str]:
-        return [person.id, HOUSEHOLD] if person else [HOUSEHOLD]
+        return [person.id, HOUSEHOLD, HINTS] if person else [HOUSEHOLD, HINTS]
 
     def scope_for(self, about: Optional[str], person: Optional[Person]) -> tuple[Optional[str], str]:
         """Where a fact said by ``person`` and described as ``about`` goes: (scope, or None with a reason)."""
@@ -63,6 +66,8 @@ class HouseholdMemory:
             return person.id, ""
         if about.lower() in (HOUSEHOLD, "home", "everyone", "shared", "family"):
             return HOUSEHOLD, ""
+        if about.lower() in (HINTS, "hint", "how-to", "howto"):
+            return HINTS, ""
         target = self.people.find(about)
         if target is None:
             known = ", ".join(p.name for p in self.people.all()) or "nobody yet"
@@ -81,13 +86,20 @@ class HouseholdMemory:
         if person is not None:
             hits += self.store.search(vector, person.id, s.personal_k, s.min_score)
         hits += self.store.search(vector, HOUSEHOLD, s.household_k, s.min_score)
+        hits += self.store.search(vector, HINTS, s.hint_k, s.hint_min_score)
         return hits
 
     def format_recall(self, hits: list[Fact]) -> str:
-        if not hits:
-            return ""
-        lines = "\n".join(f"- {h.text}" for h in hits)
-        return f"Things you remember that may be relevant (use them only if they help):\n{lines}"
+        facts = [h for h in hits if h.person != HINTS]
+        hints = [h for h in hits if h.person == HINTS]
+        parts = []
+        if facts:
+            lines = "\n".join(f"- {h.text}" for h in facts)
+            parts.append(f"Things you remember that may be relevant (use them only if they help):\n{lines}")
+        if hints:
+            lines = "\n".join(f"- {h.text}" for h in hints)
+            parts.append(f"How to handle this (the household asked for this):\n{lines}")
+        return "\n\n".join(parts)
 
     # -- tools ---------------------------------------------------------------------------------
 
@@ -99,7 +111,7 @@ class HouseholdMemory:
         if scope is None:
             return {"error": reason}
         fid, updated = self._add_or_update(scope, text, source)
-        return {"saved": text, "about": self.people.name(scope) if scope != HOUSEHOLD else HOUSEHOLD,
+        return {"saved": text, "about": self.people.name(scope) if scope not in (HOUSEHOLD, HINTS) else scope,
                 "id": fid, "replaced_similar": updated}
 
     def _add_or_update(self, scope: str, text: str, source: str) -> tuple[int, bool]:
@@ -123,7 +135,7 @@ class HouseholdMemory:
         return {"forgotten": fact.text}
 
     def describe(self, fact: Fact) -> dict:
-        return {"id": fact.id, "about": HOUSEHOLD if fact.person == HOUSEHOLD else self.people.name(fact.person),
+        return {"id": fact.id, "about": fact.person if fact.person in (HOUSEHOLD, HINTS) else self.people.name(fact.person),
                 "fact": fact.text}
 
     # -- learning ------------------------------------------------------------------------------
@@ -158,7 +170,7 @@ class HouseholdMemory:
         related: dict[int, Fact] = {}
         if said:
             vectors = self.embedder.embed(said)
-            for scope in [*participants, HOUSEHOLD]:
+            for scope in [*participants, HOUSEHOLD, HINTS]:
                 best: dict[int, Fact] = {}
                 for v in vectors:
                     for hit in self.store.search(v, scope, self.settings.related_k, 0.3):

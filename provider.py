@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 NAME = "supernova-memory"
 AUX_TASK = "supernova_memory"
-# Platforms whose messages carry a trusted "[Speaker: Name]" tag: the speakers add it after voice ID,
+# Platforms whose messages carry a trusted "[Identified by voice: Name]" tag: the speakers add it after voice ID,
 # and Hermes doesn't let them pass the person any other way. Anywhere else the tag is just text
 # someone typed, so it is ignored there.
 TAGGED_PLATFORMS = frozenset({"supernova_satellite"})
@@ -67,14 +67,15 @@ TOOLS = [
                         "about someone else in the household, or about the household itself. Write one short "
                         "third-person sentence that names who it is about. Facts are also learned automatically "
                         "after conversations, so use this when asked to remember something or for something "
-                        "important."),
+                        "important. When asked to remember how to handle a kind of question, save a hint "
+                        "(about='hint'): the questions first, then what to do."),
         "parameters": {
             "type": "object",
             "properties": {
                 "fact": {"type": "string", "description": "e.g. 'Jesse is allergic to cats.'"},
                 "about": {"type": "string",
                           "description": "'me' (the person speaking, the default), a household member's name, "
-                                         "or 'household' for things shared by everyone."},
+                                         "'household' for things shared by everyone, or 'hint'."},
             },
             "required": ["fact"],
         },

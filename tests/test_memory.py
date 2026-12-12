@@ -54,7 +54,7 @@ def test_learning_applies_only_what_it_was_allowed(mem):
     jesse = mem.people.get("jesse")
     old = mem.remember("Jesse's favourite band is Low", None, jesse)
     mem.remember("Dean's favourite colour is green", None, mem.people.get("dean"))
-    mem.store.queue_turn("voice", "s1", "jesse", "Jesse", "[Speaker: Jesse] my favourite band is now Stereolab, "
+    mem.store.queue_turn("voice", "s1", "jesse", "Jesse", "[Identified by voice: Jesse] my favourite band is now Stereolab, "
                          "and we got a dog called Pickle", "Nice!")
     mem.store.queue_turn("voice", "s1", None, None, "who is that?", "I'm not sure.")
     seen = {}
@@ -74,7 +74,7 @@ def test_learning_applies_only_what_it_was_allowed(mem):
     assert changes.update == [(old["id"], "Jesse's favourite band is Stereolab.")]
     assert changes.delete == []
     assert "Jesse: my favourite band" in seen["prompt"] and "Unidentified person: who is that?" in seen["prompt"]
-    assert "[Speaker:" not in seen["prompt"] and "Dean's favourite colour" not in seen["prompt"]
+    assert "Identified by voice" not in seen["prompt"] and "Dean's favourite colour" not in seen["prompt"]
     assert mem.store.get_fact(old["id"]).text == "Jesse's favourite band is Stereolab."
     assert mem.store.queued() == 0
     assert mem.learn("voice", "s1", llm) is None
@@ -203,15 +203,15 @@ def test_provider_turn_flow(tmp_path, monkeypatch):
     # Jesse recognised: their facts come back, and the speaker tag means no extra "talking with" line.
     # The speakers can't pass the person to Hermes, so the author is the speaker's own id and the
     # person comes from the tag. A tag typed on another platform is ignored (see below).
-    p.on_turn_start(2, "[Speaker: Jesse] when are my cello lessons", author_id="supernova-voice")
-    recalled = p.prefetch("[Speaker: Jesse] when are my cello lessons")
+    p.on_turn_start(2, "[Identified by voice: Jesse] when are my cello lessons", author_id="supernova-voice")
+    recalled = p.prefetch("[Identified by voice: Jesse] when are my cello lessons")
     assert "Tuesdays" in recalled and "You are talking with" not in recalled
     assert p.recall_status().count >= 1
 
     out = json.loads(p.handle_tool_call("remember", {"fact": "Jesse prefers mornings"}))
     assert out["about"] == "Jesse"
 
-    p.sync_turn("[Speaker: Jesse] I started learning the cello", "Lovely!", session_id="sess-1",
+    p.sync_turn("[Identified by voice: Jesse] I started learning the cello", "Lovely!", session_id="sess-1",
                 turn_author={"id": "supernova-voice", "name": "Kitchen", "is_bot": False})
     deadline = time.time() + 10
     while time.time() < deadline and not any("learning the cello" in f.text for f in p._memory.store.facts("jesse")):

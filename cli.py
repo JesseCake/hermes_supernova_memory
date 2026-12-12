@@ -1,4 +1,4 @@
-"""``hermes supernova-memory ...``: people, facts, imports and setup.
+"""``hermes supernova-memory ...``: people, facts, hints, imports and setup.
 
 Hermes shows these commands in profiles whose ``memory.provider`` is supernova-memory. The data is
 shared by every profile, so they work on the same people and facts wherever you run them.
@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from .memory import HouseholdMemory, data_dir
-from .store import HOUSEHOLD
+from .store import HINTS, HOUSEHOLD
 
 OLD_SUPERNOVA_DB = Path("~/supernova/data/memory/chromadb/chroma.sqlite3")
 
@@ -31,7 +31,7 @@ def _open() -> tuple[HouseholdMemory, str]:
 
 
 def _who(mem: HouseholdMemory, pid: str) -> str:
-    return HOUSEHOLD if pid == HOUSEHOLD else mem.people.name(pid)
+    return pid if pid in (HOUSEHOLD, HINTS) else mem.people.name(pid)
 
 
 # -- commands ----------------------------------------------------------------------------------
@@ -87,7 +87,7 @@ def cmd_facts(mem: HouseholdMemory, profile: str, args) -> int:
             person = HOUSEHOLD if args.person == HOUSEHOLD else (found.id if found else args.person)
         if getattr(args, "search", None):
             vector = mem.embedder.embed_one(args.search)
-            scopes = [person] if person else [p.id for p in mem.people.all()] + [HOUSEHOLD]
+            scopes = [person] if person else [p.id for p in mem.people.all()] + [HOUSEHOLD, HINTS]
             facts = sorted((h for s in scopes for h in mem.store.search(vector, s, 8, 0.1)), key=lambda h: -h.score)[:12]
             for f in facts:
                 print(f"{f.id:>5}  {f.score:.2f}  [{_who(mem, f.person)}] {f.text}")
@@ -103,6 +103,39 @@ def cmd_facts(mem: HouseholdMemory, profile: str, args) -> int:
         fact = mem.store.delete_fact(args.id)
         print(f"✓ forgot: {fact.text}" if fact else f"No fact {args.id}")
         return 0 if fact else 1
+    return 1
+
+
+def cmd_hints(mem: HouseholdMemory, profile: str, args) -> int:
+    action = args.hints_action or "list"
+    if action == "list":
+        hints = mem.store.facts(HINTS)
+        if not hints:
+            print("No hints yet. Add one: hermes supernova-memory hints add \"Questions about ..., like ...: do ...\"")
+        for h in hints:
+            print(f"{h.id:>5}  {h.text}")
+        return 0
+    if action == "add":
+        result = mem.remember(args.text, HINTS, None, source="cli")
+        print(f"✓ {result['saved']} (id {result['id']})" if "saved" in result else result["error"])
+        return 0 if "saved" in result else 1
+    if action == "test":
+        vector = mem.embedder.embed_one(args.question)
+        hits = mem.store.search(vector, HINTS, 5, 0.0)
+        cutoff = mem.settings.hint_min_score
+        for h in hits:
+            print(f"{h.id:>5}  {h.score:.2f} {'recalled' if h.score >= cutoff else 'not recalled':<13}{h.text}")
+        if not hits:
+            print("No hints yet.")
+        return 0
+    if action == "remove":
+        hint = mem.store.get_fact(args.id)
+        if hint is None or hint.person != HINTS:
+            print(f"No hint {args.id}")
+            return 1
+        mem.store.delete_fact(hint.id)
+        print(f"✓ removed: {hint.text}")
+        return 0
     return 1
 
 
@@ -188,7 +221,7 @@ def cmd_setup(mem: HouseholdMemory, profile: str, args) -> int:
 
 
 COMMANDS = {
-    "status": cmd_status, "people": cmd_people, "facts": cmd_facts,
+    "status": cmd_status, "people": cmd_people, "facts": cmd_facts, "hints": cmd_hints,
     "import-supernova": cmd_import_supernova, "import-builtin": cmd_import_builtin,
     "learn": cmd_learn, "setup": cmd_setup,
 }
@@ -232,6 +265,16 @@ def register_cli(parser: argparse.ArgumentParser) -> None:
     p.add_argument("about", help="A name, or 'household'")
     p.add_argument("text")
     p = facts.add_parser("forget", help="Delete a fact by id")
+    p.add_argument("id", type=int)
+
+    hints = subs.add_parser("hints", help="How to handle kinds of questions (shared by everyone)"
+                            ).add_subparsers(dest="hints_action")
+    hints.add_parser("list", help="List hints")
+    p = hints.add_parser("add", help="Add a hint: the questions it is for, then what to do")
+    p.add_argument("text")
+    p = hints.add_parser("test", help="Which hints a question would bring up")
+    p.add_argument("question")
+    p = hints.add_parser("remove", help="Delete a hint by id")
     p.add_argument("id", type=int)
 
     p = subs.add_parser("import-supernova", help="Import memories from the original Supernova (ChromaDB)")

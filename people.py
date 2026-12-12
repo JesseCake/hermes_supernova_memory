@@ -39,8 +39,8 @@ def person_id_for(name: str) -> str:
     pid = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
     if not pid:
         raise ValueError(f"{name!r} has no letters or digits to make an id from")
-    if pid == "household":
-        raise ValueError("'household' is reserved for shared memories")
+    if pid in ("household", "hints"):
+        raise ValueError(f"{pid!r} is reserved for shared memories")
     return pid
 
 

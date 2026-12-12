@@ -30,14 +30,18 @@ model in a single SQLite file, and imports Supernova's memories directly.
 - **Learns after conversations.** Once a conversation goes quiet, the model reads it next to the
   related stored facts and adds, updates or deletes facts. "I've given up the gym and swim on
   Thursdays now" replaces the old gym fact rather than adding a second one.
+- **Household hints.** One-line notes on how to handle a kind of question ("Questions about trains,
+  like when is the next train: use train_departures straight away"), brought in only when a question
+  matches. A small model that overlooks a tool gets the nudge right next to the question.
 - **One people registry.** The same person across the speakers (voice ID), Telegram, the web UI and
   their own Hermes profile.
 - **Local.** One SQLite file with [sqlite-vec](https://github.com/asg017/sqlite-vec) and the
   all-MiniLM-L6-v2 embedding model; learning uses your own model through Hermes.
 
 It replaces Hermes' built-in plain-text notes (MEMORY.md and USER.md), which setup offers to switch
-off. Behaviour ("answer time questions by running `date`") isn't memory: Hermes covers that with
-skills the agent writes itself, and standing instructions in each profile's `SOUL.md`.
+off. Behaviour has three homes: a **hint** for a one-line nudge about a kind of question, a Hermes
+**skill** for a longer how-to the agent loads when it decides to, and the profile's **`SOUL.md`** for
+an instruction that always applies.
 
 ## Install
 
@@ -73,8 +77,8 @@ hermes gateway restart
    identified. Leave it blank for a shared agent such as the speakers: there only recognised voices
    are personal, and anyone else gets household memories only.
 2. **Sort the built-in notes?** Each MEMORY.md / USER.md entry goes to a person (type a name to add
-   someone new), the household, the profile's `SOUL.md` (an instruction that should always apply),
-   or nowhere.
+   someone new), the household, a hint (you can reword it as you go), the profile's `SOUL.md` (an
+   instruction that should always apply), or nowhere.
 3. **Turn the built-in notes off?** Memory then comes from one place. The files stay on disk.
 
 It then points learning at the llama-server slot the profile's other background tasks use, so it
@@ -128,7 +132,7 @@ you ask it to remember or forget something:
 
 | Tool | |
 | --- | --- |
-| `remember` | save a fact about the speaker, another household member, or the household |
+| `remember` | save a fact about the speaker, another household member, or the household, or a hint |
 | `search_memory` | look something up (results come with ids) |
 | `forget` | delete a fact by id |
 
@@ -143,6 +147,30 @@ hermes supernova-memory facts add household "The bins go out on Sunday night."
 hermes supernova-memory facts forget 42
 hermes supernova-memory learn                           # learn from waiting conversations now
 ```
+
+### Hints
+
+A hint says how to handle a kind of question. Hints belong to the household, so everyone gets them,
+including a voice the speakers don't recognise; keep anything personal out of them.
+
+Recall finds a hint by matching your question against its wording, so **start with the questions it's
+for, in the words people actually use, then say what to do**:
+
+```bash
+hermes supernova-memory hints add "Questions about trains, like when is the next train, can I make \
+the 8:30, or I need to be in the city by nine: use the train_departures tool straight away."
+hermes supernova-memory hints test "I need to be in the city by nine"   # would it come up?
+hermes supernova-memory hints                                           # list them
+hermes supernova-memory hints remove 12
+```
+
+`hints test` shows each hint's score against a question, and whether it would be recalled. Written as
+an instruction ("Always use the train tool"), a hint scores too low against "can I make the 8:30?" to
+come up; written in the words of the questions, it scores well above the cutoff.
+
+You can also just ask, on any platform: "remember that when I ask about trains, you use the train
+tool". Learning saves it as a hint even if the agent doesn't. It only saves hints someone asks for,
+never from a mistake or a complaint, so a bad moment doesn't turn into a standing rule.
 
 These commands appear in profiles whose memory provider is supernova-memory.
 
@@ -159,7 +187,7 @@ use it at the same time.
 At the start of each turn Hermes says who wrote the message (an author id) and on which platform.
 The plugin turns that into a person:
 
-1. **On the speakers**, the `[Speaker: Jesse]` tag that voice ID puts in front of the message. The
+1. **On the speakers**, the `[Identified by voice: Jesse]` tag that voice ID puts in front of the message. The
    tag is trusted only on messages from the speakers; typed on Telegram, it means nothing.
 2. An account listed for someone (`telegram:123456789`).
 3. An author id that is a person's id.
@@ -170,7 +198,9 @@ The plugin turns that into a person:
 
 Before each reply, the message (without the speaker tag) is embedded with all-MiniLM-L6-v2, and
 sqlite-vec finds the nearest facts: up to 3 of the person's own and 2 of the household's, each with
-a cosine similarity of at least 0.33. Hermes adds them to the message as recalled context. Greetings
+a cosine similarity of at least 0.33, and up to 2 hints at 0.35 or more (a little stricter, since a
+hint tells the agent what to do). Hermes adds them to the message as recalled context, hints under
+their own heading, "How to handle this". Greetings
 and one-word replies are skipped. On the first turn in a personal profile, the agent is also told
 who it's talking with.
 
@@ -188,14 +218,15 @@ everyday questions, unrelated ones stay below 0.30.
    waiting, or when Hermes ends the session (`/new`). The queue survives restarts; the next
    conversation in that profile picks up what was left.
 3. **Gather.** The participants are the people identified in it. For each thing they said, the
-   related stored facts of each participant and of the household are looked up (up to 12 each).
+   related stored facts of each participant, of the household and among the hints are looked up
+   (up to 12 each).
 4. **Ask.** One call to the profile's model, as Hermes background task `auxiliary.supernova_memory`
    (so it can have its own model or slot), with the conversation, the people, and the related facts
    with their ids. The instructions: keep only lasting facts (not small talk, one-off requests or
    the agent's own words), write each as one third-person sentence naming who it's about, update a
    fact rather than duplicate it, delete what's no longer true. The answer is JSON:
    `{"add": [...], "update": [...], "delete": [...]}`.
-5. **Check and apply.** A new fact may only be about a participant or the household; updates and
+5. **Check and apply.** A new fact may only be about a participant, the household or a hint; updates and
    deletes only apply to facts the model was shown; a new fact that nearly repeats a stored one
    (similarity ≥ 0.92) updates it instead. The log says
    `learned from session ... (4 turns): +1 ~1 -0`. If the call fails the turns are queued again, and
@@ -231,7 +262,7 @@ again: it installs them. A restart may be needed afterwards.
 - Check what would match: `hermes supernova-memory facts list --search "your question"`. Scores
   below 0.33 aren't recalled.
 - Unrecognised speakers only get household facts. On the speakers, check the voice ID line in the
-  log (`speaker jesse (score ...)`); without a recognised voice there is no `[Speaker: ...]` tag.
+  log (`speaker jesse (score ...)`); without a recognised voice there is no `[Identified by voice: ...]` tag.
 
 **Nothing is learned.**
 - `status` shows how many turns are waiting; they're learned 5 minutes after the conversation goes

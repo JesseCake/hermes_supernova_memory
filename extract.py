@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
-from .store import HOUSEHOLD, Fact, Turn
+from .store import HINTS, HOUSEHOLD, Fact, Turn
 
 MAX_TURN_CHARS = 800
 MAX_TRANSCRIPT_CHARS = 12000
@@ -31,6 +31,12 @@ Each fact is one short, self-contained sentence in the third person that names w
 ("Jesse is allergic to cats.", "Dean's sister Ruth lives in Hobart."). Say "about" with the id of the \
 person it concerns, or "household" for things shared by everyone in the home (the house, pets, shared \
 plans, the car). Only use the ids listed under People.
+
+When someone explicitly asks the assistant to remember how to handle something ("when I ask about \
+trains, use the train tool"), save it with "about": "hints". Write a hint as the kinds of questions it \
+is for, in the words people would use, then what to do: "Questions about trains, like when is the next \
+train or can I make the 8:30: use the train_departures tool straight away." Only save a hint someone \
+asked for. Never make one up from a mistake, a correction or a complaint.
 
 Compare with the stored facts you are shown. If something new replaces a stored fact (a changed \
 preference, a moved date), update that fact by its id instead of adding a second one. If the \
@@ -52,18 +58,20 @@ class Changes:
         return not (self.add or self.update or self.delete)
 
 
-_SPEAKER_TAG = re.compile(r"^\s*\[\s*Speaker\s*:\s*([^\]\n]{0,60}?)\s*\]\s*", re.IGNORECASE)
+# "[Identified by voice: Name]", or the older "[Speaker: Name]" (still in queued turns from before).
+_SPEAKER_TAG = re.compile(r"^\s*\[\s*(?:Identified by voice|Speaker)\s*:\s*([^\]\n]{0,60}?)\s*\]\s*",
+                          re.IGNORECASE)
 _MEMORY_BLOCK = re.compile(r"<memory-context>.*?</memory-context>\s*", re.DOTALL | re.IGNORECASE)
 
 
 def speaker_name(text: str) -> Optional[str]:
-    """The name in a leading ``[Speaker: Name]`` tag (added by the speakers' voice ID), if any."""
+    """The name in a leading ``[Identified by voice: Name]`` tag (added by the speakers' voice ID), if any."""
     match = _SPEAKER_TAG.match(_MEMORY_BLOCK.sub("", text or ""))
     return match.group(1).strip() or None if match else None
 
 
 def clean_user_text(text: str) -> str:
-    """The person's words, without the speakers' ``[Speaker: Name]`` tag or recalled-memory blocks."""
+    """The person's words, without the speakers' ``[Identified by voice: Name]`` tag or recalled-memory blocks."""
     return _SPEAKER_TAG.sub("", _MEMORY_BLOCK.sub("", text or "")).strip()
 
 
@@ -87,6 +95,7 @@ def build_messages(turns: list[Turn], people: dict[str, str], related: list[Fact
     """``people``: id -> name of the identified participants. ``related``: stored facts to compare."""
     people_lines = "\n".join(f"- {pid}: {name}" for pid, name in people.items())
     people_lines += f"\n- {HOUSEHOLD}: shared by everyone in the home"
+    people_lines += f"\n- {HINTS}: how the assistant should handle a kind of question (only when asked)"
     stored = "\n".join(f"- id {f.id} ({f.person}): {f.text}" for f in related) or "(none)"
     user = (f"People:\n{people_lines}\n\nStored facts that may be related:\n{stored}\n\n"
             f"Conversation:\n{transcript(turns, people)}")
@@ -132,7 +141,7 @@ def parse_changes(reply: str, allowed_people: set[str], shown_ids: set[int]) -> 
             continue
         about = str(item.get("about") or "").strip().lower()
         text = _fact_text(item.get("fact"))
-        if text and (about in allowed_people or about == HOUSEHOLD):
+        if text and (about in allowed_people or about in (HOUSEHOLD, HINTS)):
             changes.add.append((about, text))
     for item in data.get("update") or []:
         if not isinstance(item, dict):
