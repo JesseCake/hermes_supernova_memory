@@ -7,6 +7,13 @@ from __future__ import annotations
 
 import logging
 
+# Said by Supernova speakers while a tool runs (any plugin may define this; nothing else reads it).
+SPOKEN_CUES = {
+    "remember": "Noting that.",
+    "search_memory": "Checking my notes.",
+    "forget": "Forgetting that.",
+}
+
 logger = logging.getLogger(__name__)
 
 
