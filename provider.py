@@ -67,8 +67,9 @@ TOOLS = [
                         "about someone else in the household, or about the household itself. Write one short "
                         "third-person sentence that names who it is about. Facts are also learned automatically "
                         "after conversations, so use this when asked to remember something or for something "
-                        "important. When asked to remember how to handle a kind of question, save a hint "
-                        "(about='hint'): the questions first, then what to do."),
+                        "important. Not for what other tools already keep (recipes, lists, reminders): save the "
+                        "preference behind it instead. When asked to remember how to handle a kind of question, "
+                        "save a hint (about='hint'): the questions first, then what to do."),
         "parameters": {
             "type": "object",
             "properties": {

@@ -27,6 +27,12 @@ routines, plans and dates, health, work, home, possessions, and anything the per
 remembered. Do not remember small talk, the assistant's own replies, one-off requests (the weather, a \
 timer, a song), what time it was, or anything that is only true for the moment.
 
+Do not copy what the assistant's tools already keep and look up when needed: recipes, shopping and \
+other lists, reminders and scheduled jobs, timetables, smart-home devices and their settings, files. A \
+copy only goes stale. Remember the person's preference or habit behind them instead: "Jesse uses flax \
+seed egg instead of egg in baking." is worth keeping; "Jesse has a recipe for pikelets." or "Milk is on \
+the shopping list." is not.
+
 Each fact is one short, self-contained sentence in the third person that names who it is about \
 ("Jesse is allergic to cats.", "Dean's sister Ruth lives in Hobart."). Say "about" with the id of the \
 person it concerns, or "household" for things shared by everyone in the home (the house, pets, shared \

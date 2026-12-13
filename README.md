@@ -223,7 +223,9 @@ everyday questions, unrelated ones stay below 0.30.
 4. **Ask.** One call to the profile's model, as Hermes background task `auxiliary.supernova_memory`
    (so it can have its own model or slot), with the conversation, the people, and the related facts
    with their ids. The instructions: keep only lasting facts (not small talk, one-off requests or
-   the agent's own words), write each as one third-person sentence naming who it's about, update a
+   the agent's own words), never copy what other tools keep and look up (recipes, lists,
+   reminders, timetables, smart-home settings: a copy only goes stale), only the preference behind
+   it ("Jesse uses flax egg in baking", not "Jesse has a pikelet recipe"), write each as one third-person sentence naming who it's about, update a
    fact rather than duplicate it, delete what's no longer true. The answer is JSON:
    `{"add": [...], "update": [...], "delete": [...]}`.
 5. **Check and apply.** A new fact may only be about a participant, the household or a hint; updates and
