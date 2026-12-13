@@ -80,6 +80,14 @@ def test_both_tag_forms_identify_the_speaker():
     assert extract.clean_user_text("[Identified by voice: Jesse] when is the next train") == "when is the next train"
 
 
+def test_time_tag_is_not_part_of_what_was_said():
+    tagged = "[Identified by voice: Jesse] [Sunday 13 December 2026, 12:38 pm AEDT] when is the next train"
+    assert extract.speaker_name(tagged) == "Jesse"
+    assert extract.clean_user_text(tagged) == "when is the next train"
+    assert extract.clean_user_text("[Monday 1 June 2026, 9:07 am AEST] thanks") == "thanks"
+    assert extract.clean_user_text("[Monday 1 June 2026, 9:07 am] thanks") == "thanks"
+
+
 def test_cli_hints(mem, monkeypatch, capsys):
     cli = plugin("cli")
     args = lambda **kw: type("A", (), {"hints_action": None, **kw})()

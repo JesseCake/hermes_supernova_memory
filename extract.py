@@ -67,6 +67,9 @@ class Changes:
 # "[Identified by voice: Name]", or the older "[Speaker: Name]" (still in queued turns from before).
 _SPEAKER_TAG = re.compile(r"^\s*\[\s*(?:Identified by voice|Speaker)\s*:\s*([^\]\n]{0,60}?)\s*\]\s*",
                           re.IGNORECASE)
+# The speakers' "[Sunday 13 December 2026, 12:38 pm AEDT]" stamp: when it was said, not what was said.
+_TIME_TAG = re.compile(r"^\s*\[\s*[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+ \d{4}, \d{1,2}:\d\d [ap]m(?: [^\]\n]{1,10})?\s*\]\s*",
+                       re.IGNORECASE)
 _MEMORY_BLOCK = re.compile(r"<memory-context>.*?</memory-context>\s*", re.DOTALL | re.IGNORECASE)
 
 
@@ -77,8 +80,8 @@ def speaker_name(text: str) -> Optional[str]:
 
 
 def clean_user_text(text: str) -> str:
-    """The person's words, without the speakers' ``[Identified by voice: Name]`` tag or recalled-memory blocks."""
-    return _SPEAKER_TAG.sub("", _MEMORY_BLOCK.sub("", text or "")).strip()
+    """The person's words, without the speakers' voice and time tags or recalled-memory blocks."""
+    return _TIME_TAG.sub("", _SPEAKER_TAG.sub("", _MEMORY_BLOCK.sub("", text or ""))).strip()
 
 
 def _clip(text: str, limit: int) -> str:
