@@ -15,8 +15,8 @@ HOUSEHOLD = store_mod.HOUSEHOLD
 def test_people_resolution(mem):
     people = mem.people
     assert people.resolve("111", "telegram", "voice").id == "jesse"          # linked account
-    assert people.resolve("dean", "supernova_satellite", "voice").id == "dean"  # recognised voice
-    assert people.resolve("kitchen-speaker", "supernova_satellite", "voice") is None  # unknown voice, shared profile
+    assert people.resolve("dean", "supernova_intercom", "voice").id == "dean"  # recognised voice
+    assert people.resolve("kitchen-speaker", "supernova_intercom", "voice") is None  # unknown voice, shared profile
     assert people.resolve(None, "cli", "default").id == "jesse"              # profile owner
     assert people.resolve("999", "telegram", "supernova---dean").id == "dean"
     # A profile has one owner: giving it to someone else takes it from the first.
@@ -190,7 +190,7 @@ def test_provider_turn_flow(tmp_path, monkeypatch):
     m.close()
 
     p = provider_mod.SupernovaMemoryProvider()
-    p.initialize("sess-1", hermes_home=str(voice_home), platform="supernova_satellite", agent_context="primary")
+    p.initialize("sess-1", hermes_home=str(voice_home), platform="supernova_intercom", agent_context="primary")
     p._memory.settings.quiet_s = 0.2
     assert p._profile == "voice" and p._person is None  # the speakers' profile has no owner
     if p._worker:

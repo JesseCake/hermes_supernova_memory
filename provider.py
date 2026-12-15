@@ -26,7 +26,7 @@ AUX_TASK = "supernova_memory"
 # Platforms whose messages carry a trusted "[Identified by voice: Name]" tag: the speakers add it after voice ID,
 # and Hermes doesn't let them pass the person any other way. Anywhere else the tag is just text
 # someone typed, so it is ignored there.
-TAGGED_PLATFORMS = frozenset({"supernova_satellite"})
+TAGGED_PLATFORMS = frozenset({"supernova_intercom"})
 LABEL = "Supernova memory"
 
 
