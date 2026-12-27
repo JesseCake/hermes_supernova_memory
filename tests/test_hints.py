@@ -81,6 +81,14 @@ def test_both_tag_forms_identify_the_speaker():
 
 
 def test_time_tag_is_not_part_of_what_was_said():
+    stamp = "[Current Time: 12:38 pm (twelve thirty-eight pm). Current Date: Sunday 13 December 2026] "
+    assert extract.speaker_name("[Identified by voice: Jesse] " + stamp + "when is the next train") == "Jesse"
+    assert extract.clean_user_text("[Identified by voice: Jesse] " + stamp + "when is the next train") == "when is the next train"
+    assert extract.clean_user_text(stamp + "thanks") == "thanks"
+    first = "[Identified by voice: Jesse] [Via the Kitchen speaker] " + stamp + "lights off"
+    assert extract.clean_user_text(first) == "[Via the Kitchen speaker] lights off"
+    assert extract.clean_user_text("the current time: it's late [really]") == "the current time: it's late [really]"
+    # The older stamp, still in conversations from before.
     tagged = "[Identified by voice: Jesse] [Sunday 13 December 2026, 12:38 pm AEDT] when is the next train"
     assert extract.speaker_name(tagged) == "Jesse"
     assert extract.clean_user_text(tagged) == "when is the next train"
